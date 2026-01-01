@@ -78,4 +78,29 @@ class UserData with ChangeNotifier {
   set activity_level(String? value) {
     _activity_level = value;
   }
+
+
+  String? carb;
+  String? protein;
+  String? fat;
+  String? fiber;
+  String? cookingMethod;
+  String? dishType;
+
+  void setNutritionGenre({
+    required String carb,
+    required String protein,
+    required String fat,
+    required String fiber,
+    required String cookingMethod,
+    required String dishType,
+  }) {
+    this.carb = carb;
+    this.protein = protein;
+    this.fat = fat;
+    this.fiber = fiber;
+    this.cookingMethod = cookingMethod;
+    this.dishType = dishType;
+    notifyListeners();
+  }
 }

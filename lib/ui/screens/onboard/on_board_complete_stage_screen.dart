@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nutrition_app/models/user_data.dart';
-import 'package:nutrition_app/ui/screens/onboard/on_board_summary_screen.dart';
+import 'package:nutrition_app/ui/screens/onboard/OnBoardNutritionGenreScreen.dart';
 import 'package:provider/provider.dart';
 
 class OnBoardCompleteStage extends StatefulWidget {
@@ -146,7 +146,7 @@ class _OnBoardCompleteStage extends State<OnBoardCompleteStage> {
               _updateUserData();
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const OnBoardSummaryScreen()),
+                MaterialPageRoute(builder: (context) => const OnBoardNutritionGenreScreen()),
               );
             }
                 : null,

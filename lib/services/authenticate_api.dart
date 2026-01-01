@@ -47,6 +47,13 @@ class AuthenticateApi {
     required String activityLevel,
     required String gender,
     required String goalType,
+    // nutrition genre
+    required String carb,
+    required String protein,
+    required String fat,
+    required String fiber,
+    required String cookingMethod,
+    required String dishType,
     required String date,}) async {
     try {
       final response = await http.post(
@@ -64,6 +71,13 @@ class AuthenticateApi {
           'gender': gender,
           'goal_type': goalType,
           'date': date,
+          // nutrition genre
+          'carb': carb,
+          'protein': protein,
+          'fat': fat,
+          'fiber': fiber,
+          'cooking_method': cookingMethod,
+          'dish_type': dishType,
         }),
       );
 

@@ -95,6 +95,13 @@ class _SignupScreenState extends State<SignupScreen> {
         name: userData.name!,
         weight: userData.weight!,
         weightGoal: userData.weight_goal!,
+        // nutrition genre
+        carb: userData.carb!,
+        protein: userData.protein!,
+        fat: userData.fat!,
+        fiber: userData.fiber!,
+        cookingMethod: userData.cookingMethod!,
+        dishType: userData.dishType!,
       );
 
       if (response != null) {

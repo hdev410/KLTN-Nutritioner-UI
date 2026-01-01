@@ -32,6 +32,7 @@ class _MyMealScreenState extends State<MyMealScreen> {
     super.initState();
     _createDiaryForDay(_selectedDayOrToday()); // Tạo diary khi vào ứng dụng
     _fetchMeals();
+
   }
 
 
@@ -94,7 +95,7 @@ class _MyMealScreenState extends State<MyMealScreen> {
         foodId: result['foodId'],
         portion: result['portion'],
         date: dateStr,
-        ingredientsList: List<Map<String, dynamic>>.from(result['ingredients_list']),
+        ingredientsList: result['ingredients_list'],
       );
 
       debugPrint('Add food response: $response');
@@ -159,32 +160,93 @@ class _MyMealScreenState extends State<MyMealScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            Expanded(
-              child: Center(
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    final dateStr = _formatDate(_selectedDayOrToday());
-                    setState(() => _isLoading = true);
-                    try {
-                      await ApiService.generateMealFor7Days(date: dateStr);
-                      await _fetchMeals();
-                    } catch (e) {
-                      debugPrint('Error generating meal plan: $e');
+          // Nút Generate trong UI của bạn
+        Expanded(
+          child: Center(
+            child: ElevatedButton.icon(
+                onPressed: () async {
+                  final dateStr = _formatDate(_selectedDayOrToday());
+
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) => const MealPlanLoadingDialog(),
+                  );
+
+                  try {
+                    final result = await ApiService.generateMealFor7Days(
+                        date: dateStr);
+
+                    // Đóng loading dialog ngay lập tức
+                    if (context.mounted) {
+                      Navigator.of(context, rootNavigator: true).pop();
                     }
-                    setState(() => _isLoading = false);
-                  },
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Generate'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+
+                    // Kiểm tra kết quả
+                    if (result['status'] != 'success') {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(
+                              result['message'] ?? "Lỗi tạo thực đơn")),
+                        );
+                      }
+                      return;
+                    }
+
+                    final List<
+                        dynamic> weekMenu = (result['week_menu'] as List?) ??
+                        [];
+
+                    if (weekMenu.isEmpty) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text("Không có dữ liệu thực đơn")),
+                        );
+                      }
+                      return;
+                    }
+
+                    // Bây giờ context vẫn còn hợp lệ → show result dialog an toàn
+                    if (context.mounted) {
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => MealPlanResultDialog(
+                          weekMenu: weekMenu,
+                          startDate: _selectedDayOrToday(), // ← Truyền ngày bắt đầu vào đây
+                        ),
+                      );
+                      await _fetchMeals();
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      Navigator
+                          .of(context, rootNavigator: true)
+                          .pop(); // đóng loading nếu lỗi
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("Lỗi: $e")),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Generate'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
+          ),
+        ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
               color: Colors.blue,
@@ -822,7 +884,6 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                 Text('${total['protein']!.toStringAsFixed(1)} protein'),
                 Text('${total['carb']!.toStringAsFixed(1)} carbs'),
                 Text('${total['fat']!.toStringAsFixed(1)} fat'),
-
               ],
             ),
             const SizedBox(height: 24),
@@ -1051,7 +1112,7 @@ class _EditFoodDialogState extends State<EditFoodDialog> {
 
     await ApiService.updateFoodInMeal(
       mealId: widget.mealId,
-      listFoodId: widget.listFoodId,
+      foodId: widget.food['food_id'],
       portion: _portion,
       date: widget.date,
       ingredientsList: ingredientsList,
@@ -1185,6 +1246,305 @@ class _EditFoodDialogState extends State<EditFoodDialog> {
                   child: const Text('Save'),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class MealPlanLoadingDialog extends StatefulWidget {
+  const MealPlanLoadingDialog({Key? key}) : super(key: key);
+
+  @override
+  State<MealPlanLoadingDialog> createState() => _MealPlanLoadingDialogState();
+}
+
+class _MealPlanLoadingDialogState extends State<MealPlanLoadingDialog>
+    with TickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _progress;
+
+  int _step = 0;
+  final List<Map<String, String>> _steps = [
+    {
+      "title": "Analyzing eating history",
+      "desc": "We are reading your logs and favorite dishes to understand your routine."
+    },
+    {
+      "title": "Checking your health status",
+      "desc": "Next, we will look at your health data to personalize your plan."
+    },
+    {
+      "title": "Balancing 7-day nutrition",
+      "desc": "Finally, we will balance macros & calories across all 7 days."
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(duration: const Duration(seconds: 30), vsync: this);
+    _progress = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
+
+    _controller.addListener(() {
+      if (mounted) {
+        setState(() {
+          _step = (_controller.value * 3).floor().clamp(0, 2);
+        });
+      }
+    });
+
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle),
+              child: Icon(Icons.auto_awesome, size: 40, color: Colors.blue.shade600),
+            ),
+            const SizedBox(height: 20),
+            const Text("AI Nutritionist is working...", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 20),
+            ..._steps.asMap().entries.map((e) {
+              int idx = e.key;
+              var step = e.value;
+              bool active = idx == _step;
+              bool done = idx < _step;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(done ? Icons.check_circle : (active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                        color: done || active ? Colors.green : Colors.grey, size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(step["title"]!, style: TextStyle(fontWeight: active ? FontWeight.bold : FontWeight.normal)),
+                          Text(step["desc"]!, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 30),
+            AnimatedBuilder(
+              animation: _progress,
+              builder: (_, __) => LinearProgressIndicator(value: _progress.value, backgroundColor: Colors.grey.shade300, color: Colors.green, minHeight: 8),
+            ),
+            const SizedBox(height: 16),
+            const Text("Your plan is being generated automatically - no action needed.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class MealPlanResultDialog extends StatelessWidget {
+  final List<dynamic> weekMenu;
+  final DateTime startDate;
+
+  const MealPlanResultDialog({
+    Key? key,
+    required this.weekMenu,
+    required this.startDate,
+  }) : super(key: key);
+
+  String _formatDate(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: const EdgeInsets.all(16),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Column(
+          children: [
+            // HEADER
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "7-Day Meal Plan",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+
+            // CONTENT - Danh sách món ăn
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: weekMenu.length,
+                itemBuilder: (context, index) {
+                  final dayData = weekMenu[index] as Map<String, dynamic>;
+                  final String day = dayData['day']?.toString() ?? 'Day ${index + 1}';
+                  final List dishes = (dayData['dishes'] as List?) ?? [];
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        day,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blue),
+                      ),
+                      const SizedBox(height: 8),
+                      ...dishes.map((dishRaw) {
+                        final dish = dishRaw as Map<String, dynamic>;
+                        final dishName = dish['dish_name'] ?? 'Unknown dish';
+                        final calories = (dish['Calories'] as num?)?.toDouble() ?? 0;
+
+                        return Card(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          child: ListTile(
+                            title: Text(dishName),
+                            subtitle: Text('${calories.toStringAsFixed(0)} kcal'),
+                          ),
+                        );
+                      }).toList(),
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                },
+              ),
+            ),
+
+            // ACTION BUTTONS
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("Regenerate"),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        bool allSuccess = true;
+
+                        showDialog(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => const Center(child: CircularProgressIndicator()),
+                        );
+
+                        try {
+                          for (int i = 0; i < weekMenu.length; i++) {
+                            final dayData = weekMenu[i] as Map<String, dynamic>;
+                            final currentDate = DateTime(startDate.year, startDate.month, startDate.day + i);
+                            final dateStr = _formatDate(currentDate);
+
+                            // Tạo diary trước
+                            try {
+                              await ApiService.createDiary(dateStr);
+                            } catch (e) {
+                              if (!e.toString().contains('already has a diary')) {
+                                allSuccess = false;
+                              }
+                            }
+
+                            final dishes = (dayData['dishes'] as List?) ?? [];
+
+                            for (int j = 0; j < dishes.length; j++) {
+                              final dish = dishes[j] as Map<String, dynamic>;
+
+                              final int? foodId = dish['food_id'] as int?;
+                              if (foodId == null) {
+                                debugPrint('Missing food_id: ${dish['dish_name']}');
+                                allSuccess = false;
+                                continue;
+                              }
+
+                              final int mealId = j == 0 ? 1 : j == 1 ? 2 : 3;
+
+                              try {
+                                await ApiService.addFoodToMeal(
+                                  mealId: mealId,
+                                  foodId: foodId,
+                                  portion: 1,
+                                  date: dateStr,
+                                  calories: (dish['Calories'] as num?)?.toDouble() ?? 0.0,
+                                  carbs: (dish['Carb'] as num?)?.toDouble() ?? 0.0,
+                                  protein: (dish['Protein'] as num?)?.toDouble() ?? 0.0,
+                                  fat: (dish['Fat'] as num?)?.toDouble() ?? 0.0,
+                                  fiber: (dish['Fiber'] as num?)?.toDouble() ?? 0.0,
+                                  cholesterol: (dish['Cholesterol'] as num?)?.toDouble() ?? 0.0,
+                                );
+                              } catch (e) {
+                                debugPrint('Error adding ${dish['dish_name']}: $e');
+                                allSuccess = false;
+                              }
+                            }
+                          }
+                        } catch (e) {
+                          allSuccess = false;
+                        }
+
+                        if (context.mounted) {
+                          Navigator.pop(context); // loading
+                          Navigator.pop(context); // dialog
+                        }
+
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                allSuccess
+                                    ? "Đã áp dụng thực đơn 7 ngày thành công!"
+                                    : "Một số món chưa thêm được.",
+                              ),
+                              backgroundColor: allSuccess ? Colors.green : Colors.orange,
+                              duration: const Duration(seconds: 5),
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text("Accept Plan"),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

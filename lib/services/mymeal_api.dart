@@ -44,30 +44,50 @@ class ApiService {
     required int foodId,
     required int portion,
     required String date,
-    required List<Map<String, dynamic>> ingredientsList,
+    double? calories,      // nullable
+    double? carbs,
+    double? protein,
+    double? fat,
+    double? fiber,
+    double? cholesterol,
+    List<Map<String, dynamic>>? ingredientsList,
   }) async {
+    // Tạo body, chỉ thêm các trường nếu chúng không null
+    final Map<String, dynamic> body = {
+      'date': date,
+      'foodId': foodId,
+      'portion': portion,
+    };
+    if (ingredientsList != null && ingredientsList.isNotEmpty) {
+      body['ingredients_list'] = ingredientsList;
+    }
+    // Chỉ thêm các giá trị dinh dưỡng nếu được truyền vào
+    if (calories != null) body['Calories'] = calories;
+    if (carbs != null) body['Carbs'] = carbs;
+    if (protein != null) body['Protein'] = protein;
+    if (fat != null) body['Fat'] = fat;
+    if (fiber != null) body['Fiber'] = fiber;
+    if (cholesterol != null) body['Cholesterol'] = cholesterol;
+
     final response = await _client.post(
       'api/auth/meals/$mealId/foods',
-      body: {
-        'date': date,
-        'foodId': foodId,
-        'portion': portion,
-        'ingredients_list': ingredientsList,
-      },
+      body: body,
     );
+
     print(response.body);
     return jsonDecode(response.body);
   }
 
+
   static Future<Map<String, dynamic>> updateFoodInMeal({
     required int mealId,
-    required int listFoodId,
+    required int foodId,
     required int portion,
     required String date,
     required List<Map<String, dynamic>> ingredientsList,
   }) async {
     final response = await _client.put(
-      'api/auth/meals/$mealId/foods/$listFoodId',
+      'api/auth/meals/$mealId/foods/$foodId',
       body: {'date': date, 'portion': portion,'ingredients_list': ingredientsList,},
     );
     print("RESPONSE STATUS: ${response.statusCode}");
@@ -109,13 +129,42 @@ class ApiService {
 
 
 
-  static Future<void> generateMealFor7Days({
+  static Future<Map<String, dynamic>> generateMealFor7Days({
     required String date,
   }) async {
-    await _client.post(
+    final res = await _client.post(
       'api/auth/generate-meal-plan',
-      body: {'date': date},
+      body: {
+        'date': date,
+      },
     );
+
+    print(res.body);
+    return jsonDecode(res.body);
+  }
+
+
+  static Future<void> insertNutrtiongenre({
+    required String carb,
+    required String fat,
+    required String protein,
+    required String fiber,
+    required String cookingMethod,
+    required String dishType,
+  }) async {
+    final response = await _client.post(
+      'api/auth/add-nutrition-genre',
+      body: {
+        'carb': carb,
+        'fat': fat,
+        'protein': protein,
+        'fiber': fiber,
+        'cooking_method': cookingMethod,
+        'dish_type': dishType,
+      },
+    );
+    print(response.body);
+    return jsonDecode(response.body);
   }
 
 }

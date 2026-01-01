@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nutrition_app/ui/screens/settings/ai_assistant.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nutrition_app/ui/screens/authentication/login_screen.dart';
 import '../../widgets/bottom_nav_bar.dart';
@@ -69,6 +70,18 @@ class SettingsScreen extends StatelessWidget {
             label: "Activity Level",
             onTap: () => Navigator.pushNamed(context, '/settings/activity-level'),
           ),
+          // ✅ Thêm AI Assistant giữa Activity Level và Log out
+          _buildSettingItem(
+            icon: Icons.smart_toy_outlined,
+            label: "AI Assistant",
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AiAssistantScreen()),
+              );
+            },
+          ),
+
           _buildSettingItem(
             icon: Icons.logout,
             label: "Log out",

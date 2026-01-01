@@ -11,6 +11,8 @@ class DashboardScreen extends StatefulWidget {
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
+
+  
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
@@ -24,6 +26,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _loadDiary();
     _loadUserInfo();
+
   }
 
   Future<void> _loadUserInfo() async {
@@ -324,3 +327,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
+
+
+
+
+
